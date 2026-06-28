@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="dashboard-header">
+    <div>
+        <div class="section-title">⚽ Player <span class="accent-word">Predictions</span></div>
+        <div class="section-subtitle">Goals · Assists · xG projections for the remaining 7 gameweeks</div>
+    </div>
+    <div class="dashboard-meta">
+        <div class="small-pill"><span class="dot dot-success"></span> ML regression model</div>
+        <div class="small-pill"><span class="dot dot-warning"></span> GW31 · April 6, 2026</div>
+    </div>
+</div>
+
+<!-- METRIC CARDS -->
+<div class="dashboard-metrics">
+    <div class="metric-card">
+        <div class="metric-card-index">G</div>
+        <div class="metric-label">Top Predicted Scorer</div>
+        {% if goals %}
+            <div class="metric-value" style="font-size:1.4rem">{{ goals[0]['Player'] }}<span class="metric-supp">{{ goals[0]['Pred_Goals'] }} goals</span></div>
+            <div class="metric-note">Now: <strong style="color:var(--accent)">{{ goals[0]['Goals_Now'] }}</strong> · +{{ goals[0]['Goals_Remaining'] }} projected</div>
+        {% endif %}
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-index">A</div>
+        <div class="metric-label">Top Predicted Assister</div>
+        {% if assists %}
+            <div class="metric-value" style="font-size:1.4rem">{{ assists[0]['Player'] }}<span class="metric-supp">{{ assists[0]['Pred_Assists'] }} ast</span></div>
+            <div class="metric-note">Now: <strong style="color:var(--accent)">{{ assists[0]['Assists_Now'] }}</strong> · +{{ assists[0]['Assists_Remaining'] }} projected</div>
+        {% endif %}
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-index">xG</div>
+        <div class="metric-label">Highest xG Potential</div>
+        {% if players %}
+            {% set top_xg = players|sort(attribute='Pred_xG', reverse=True)|first %}
+            <div class="metric-value" style="font-size:1.4rem">{{ top_xg['Player'] }}<span class="metric-supp">{{ top_xg['Pred_xG']|round(1) }}</span></div>
+            <div class="metric-note">{{ top_xg['Team'] }} · <strong style="color:var(--accent)">{{ top_xg['xG_per90']|round(2) }}</strong> xG/90</div>
+        {% endif %}
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-index">12</div>
+        <div class="metric-label">Players Tracked</div>
+        <div class="metric-value">Top 12<span class="metric-supp" style="color:var(--gold)">ranked</span></div>
+        <div class="metric-note">Interactive goals + assists breakdown below</div>
+    </div>
+</div>
+
+<!-- PLAYER IMPACT CHART -->
+<div class="chart-card chart-hero" style="margin-bottom:1.5rem">
+    <div class="chart-card-header">
+        <div>
+            <h4 class="chart-title">Player impact — goals &amp; assists</h4>
+            <p class="chart-subtitle">Top 12 players by projected season totals</p>
+        </div>
+        <span class="label-pill">Interactive</span>
+    </div>
+    <canvas id="playerTrendChart" height="300"></canvas>
+</div>
+
+<!-- CHART IMAGES -->
+<div class="chart-grid">
+    <div class="chart-card">
+        {% if charts.goals %}
+            <img src="/outputs/{{ charts.goals }}" alt="Golden Boot race">
+        {% else %}
+            <div style="padding:2rem; text-align:center">
+                <p class="text-muted-soft" style="font-size:0.85rem">Run <code>visualize.py</code> to generate golden boot chart</p>
+            </div>
+        {% endif %}
+    </div>
+    <div class="chart-card">
+        {% if charts.assists %}
+            <img src="/outputs/{{ charts.assists }}" alt="Assists race">
+        {% else %}
+            <div style="padding:2rem; text-align:center">
+                <p class="text-muted-soft" style="font-size:0.85rem">Run <code>visualize.py</code> to generate assists chart</p>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- TOP SCORERS & ASSISTERS -->
+<div class="row g-3 mb-3">
+    <div class="col-xl-6">
+        <div class="panel-card table-panel" style="margin-bottom:0">
+            <div style="padding:1.1rem 1.4rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:0.6rem;">
+                <span style="color:var(--gold); font-size:1rem">🥇</span>
+                <div style="font-size:0.88rem; font-weight:600; color:var(--text-1)">Golden Boot Race</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table-custom w-100">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Player</th>
+                            <th>Now</th>
+                            <th>Proj</th>
+                            <th>+Δ</th>
+                            <th>xG</th>
+                            <th>G/90</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in goals %}
+                        <tr>
+                            <td><span class="rank-num" {% if loop.index == 1 %}style="background:rgba(245,158,11,0.15);color:var(--gold)"{% endif %}>{{ loop.index }}</span></td>
+                            <td>
+                                <div class="player-cell">
+                                    <span class="player-avatar">
+                                        {% if row['PlayerImage'] %}<img src="{{ row['PlayerImage'] }}" alt="{{ row['Player'] }}">
+                                        {% else %}<span style="font-size:1rem">👤</span>{% endif %}
+                                    </span>
+                                    <div>
+                                        <div class="player-name">{{ row['Player'] }}</div>
+                                        <div class="player-meta">{{ row['Team'] }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="mono" style="color:var(--text-2)">{{ row['Goals_Now'] }}</td>
+                            <td style="font-weight:700; color:var(--accent); font-family:var(--font-mono)">{{ row['Pred_Goals'] }}</td>
+                            <td class="mono text-success">+{{ row['Goals_Remaining'] }}</td>
+                            <td class="mono" style="color:var(--text-2)">{{ row['Pred_xG']|round(1) }}</td>
+                            <td class="mono" style="color:var(--gold)">{{ row['Goals_per90']|round(2) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-6">
+        <div class="panel-card table-panel" style="margin-bottom:0">
+            <div style="padding:1.1rem 1.4rem; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:0.6rem;">
+                <span style="color:var(--accent); font-size:1rem">🎯</span>
+                <div style="font-size:0.88rem; font-weight:600; color:var(--text-1)">Assist Leaders</div>
+            </div>
+            <div class="table-responsive">
+                <table class="table-custom w-100">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Player</th>
+                            <th>Now</th>
+                            <th>Proj</th>
+                            <th>+Δ</th>
+                            <th>Goals</th>
+                            <th>xG/90</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in assists %}
+                        <tr>
+                            <td><span class="rank-num" {% if loop.index == 1 %}style="background:rgba(0,229,255,0.1);color:var(--accent)"{% endif %}>{{ loop.index }}</span></td>
+                            <td>
+                                <div class="player-cell">
+                                    <span class="player-avatar">
+                                        {% if row['PlayerImage'] %}<img src="{{ row['PlayerImage'] }}" alt="{{ row['Player'] }}">
+                                        {% else %}<span style="font-size:1rem">👤</span>{% endif %}
+                                    </span>
+                                    <div>
+                                        <div class="player-name">{{ row['Player'] }}</div>
+                                        <div class="player-meta">{{ row['Team'] }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="mono" style="color:var(--text-2)">{{ row['Assists_Now'] }}</td>
+                            <td style="font-weight:700; color:var(--accent); font-family:var(--font-mono)">{{ row['Pred_Assists'] }}</td>
+                            <td class="mono text-success">+{{ row['Assists_Remaining'] }}</td>
+                            <td class="mono" style="color:var(--gold)">{{ row['Pred_Goals'] }}</td>
+                            <td class="mono" style="color:var(--text-2)">{{ row['xG_per90']|round(2) }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- FULL PLAYER TABLE -->
+<div class="panel-card table-panel">
+    <div style="padding:1.1rem 1.4rem; border-bottom:1px solid var(--border);">
+        <div style="font-size:0.88rem; font-weight:600; color:var(--text-1)">Full projection details</div>
+        <div style="font-size:0.75rem; color:var(--text-3); font-family:var(--font-mono); margin-top:2px">All tracked players · goals · assists · xG</div>
+    </div>
+    <div class="table-responsive">
+        <table class="table-custom w-100">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Player</th>
+                    <th>G Now</th>
+                    <th>A Now</th>
+                    <th>xG Now</th>
+                    <th>Pred G</th>
+                    <th>Pred A</th>
+                    <th>Pred xG</th>
+                    <th>G/90</th>
+                    <th>xG/90</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in players %}
+                <tr>
+                    <td><span class="rank-num">{{ loop.index }}</span></td>
+                    <td>
+                        <div class="player-cell">
+                            <span class="player-avatar">
+                                {% if row['PlayerImage'] %}<img src="{{ row['PlayerImage'] }}" alt="{{ row['Player'] }}">
+                                {% else %}<span style="font-size:1rem">👤</span>{% endif %}
+                            </span>
+                            <div>
+                                <div class="player-name">{{ row['Player'] }}</div>
+                                <div class="player-meta">{{ row['Team'] }}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['Goals_Now'] }}</td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['Assists_Now'] }}</td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['xG_Now']|round(1) }}</td>
+                    <td style="font-weight:700; color:var(--accent); font-family:var(--font-mono)">{{ row['Pred_Goals'] }}</td>
+                    <td style="font-weight:600; color:#a78bfa; font-family:var(--font-mono)">{{ row['Pred_Assists'] }}</td>
+                    <td class="mono" style="color:var(--gold)">{{ row['Pred_xG']|round(1) }}</td>
+                    <td class="mono text-success">{{ row['Goals_per90']|round(2) }}</td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['xG_per90']|round(2) }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const playerLabels   = {{ players[:12]|map(attribute='Player')|list|tojson }};
+const playerGoals    = {{ players[:12]|map(attribute='Pred_Goals')|list|tojson }};
+const playerAssists  = {{ players[:12]|map(attribute='Pred_Assists')|list|tojson }};
+const goalsNow       = {{ players[:12]|map(attribute='Goals_Now')|list|tojson }};
+
+const ctx = document.getElementById('playerTrendChart');
+if (ctx && playerLabels.length) {
+    new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: playerLabels,
+            datasets: [
+                {
+                    label: 'Goals so far',
+                    data: goalsNow,
+                    backgroundColor: 'rgba(0,229,255,0.2)',
+                    borderColor: 'rgba(0,229,255,0.5)',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    stack: 'goals',
+                },
+                {
+                    label: 'Projected additional goals',
+                    data: playerGoals.map((g, i) => g - goalsNow[i]),
+                    backgroundColor: 'rgba(0,229,255,0.55)',
+                    borderColor: '#00e5ff',
+                    borderWidth: 1,
+                    borderRadius: 4,
+                    stack: 'goals',
+                },
+                {
+                    label: 'Predicted Assists',
+                    type: 'line',
+                    data: playerAssists,
+                    borderColor: '#f472b6',
+                    backgroundColor: 'rgba(244,114,182,0.1)',
+                    tension: 0.4,
+                    pointRadius: 5,
+                    pointBackgroundColor: '#f472b6',
+                    pointBorderColor: '#070c17',
+                    pointBorderWidth: 2,
+                    fill: false,
+                    yAxisID: 'y',
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: { stacked: true, ticks: { color: '#4b5a7a', maxRotation: 40, font: { size: 11 } }, grid: { display: false } },
+                y: { stacked: true, beginAtZero: true, ticks: { color: '#4b5a7a' }, grid: { color: 'rgba(255,255,255,0.04)' } }
+            },
+            plugins: {
+                legend: { labels: { color: '#8899bb', boxWidth: 12, font: { size: 12 } } },
+                tooltip: {
+                    backgroundColor: '#070c17',
+                    titleColor: '#f1f5ff',
+                    bodyColor: '#8899bb',
+                    borderColor: 'rgba(255,255,255,0.08)',
+                    borderWidth: 1,
+                    padding: 12,
+                }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

@@ -1,0 +1,201 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="dashboard-header">
+    <div>
+        <div class="section-title">🏅 EFL <span class="accent-word">Championship</span></div>
+        <div class="section-subtitle">Promotion & relegation predictions · 2025–26 season · updated April 3, 2026</div>
+    </div>
+    <div class="dashboard-meta">
+        <div class="small-pill"><span class="dot dot-success"></span> Monte Carlo · 3000 simulations</div>
+        <div class="small-pill"><span class="dot dot-warning"></span> GW40 · 6 games remaining</div>
+    </div>
+</div>
+
+<!-- METRIC CARDS -->
+<div class="dashboard-metrics">
+    <div class="metric-card">
+        <div class="metric-card-index">1</div>
+        <div class="metric-label">Auto Promotion — 1st</div>
+        {% if champ_data %}
+            <div class="metric-value" style="font-size:1.4rem; color:var(--success)">{{ champ_data[0]['Team'] }}<span class="metric-supp" style="color:var(--success)">{{ champ_data[0]['AutoPromo_%']|round(0)|int }}%</span></div>
+            <div class="metric-note">Predicted pts <strong style="color:var(--success)">{{ champ_data[0]['Pred_Final_Pts'] }}</strong> · PPG {{ champ_data[0]['PPG']|round(2) }}</div>
+        {% endif %}
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-index">2</div>
+        <div class="metric-label">Auto Promotion — 2nd</div>
+        {% if champ_data|length >= 2 %}
+            <div class="metric-value" style="font-size:1.4rem; color:var(--success)">{{ champ_data[1]['Team'] }}<span class="metric-supp" style="color:var(--success)">{{ champ_data[1]['AutoPromo_%']|round(0)|int }}%</span></div>
+            <div class="metric-note">Predicted pts <strong style="color:var(--success)">{{ champ_data[1]['Pred_Final_Pts'] }}</strong> · PPG {{ champ_data[1]['PPG']|round(2) }}</div>
+        {% endif %}
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-index">🎯</div>
+        <div class="metric-label">Playoff Favourite</div>
+        {% if champ_data|length >= 3 %}
+            <div class="metric-value" style="font-size:1.4rem; color:var(--gold)">{{ champ_data[2]['Team'] }}<span class="metric-supp" style="color:var(--gold)">{{ champ_data[2]['Playoff_%']|round(0)|int }}%</span></div>
+            <div class="metric-note">Predicted pts <strong style="color:var(--gold)">{{ champ_data[2]['Pred_Final_Pts'] }}</strong> · 3rd place</div>
+        {% endif %}
+    </div>
+    <div class="metric-card">
+        <div class="metric-card-index">⚠</div>
+        <div class="metric-label">Relegation — Highest Risk</div>
+        {% if champ_data %}
+            {% set most_at_risk = champ_data|sort(attribute='Relegation_%', reverse=True)|first %}
+            <div class="metric-value" style="font-size:1.4rem; color:var(--danger)">{{ most_at_risk['Team'] }}<span class="metric-supp" style="color:var(--danger)">{{ most_at_risk['Relegation_%']|round(0)|int }}%</span></div>
+            <div class="metric-note">EFL League One relegation risk</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- KEY OUTCOME SUMMARY -->
+<div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:1rem; margin-bottom:1.5rem;">
+    <div class="summary-card" style="border-top:2px solid var(--success)">
+        <h4 style="color:var(--success)">⬆ Auto Promotion</h4>
+        {% if champ_data %}
+            {% for team in champ_data[:2] %}
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.5rem;">
+                    <strong style="font-size:0.88rem">{{ team['Team'] }}</strong>
+                    <span style="font-family:var(--font-mono); font-size:0.8rem; color:var(--success)">{{ team['AutoPromo_%']|round(1) }}%</span>
+                </div>
+                <div class="progress-track" style="margin-bottom:0.6rem; background:rgba(16,185,129,0.1)">
+                    <div class="progress-fill" style="width:{{ [team['AutoPromo_%'],100]|min }}%; background:linear-gradient(90deg,#059669,#10b981)"></div>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+    <div class="summary-card" style="border-top:2px solid var(--gold)">
+        <h4 style="color:var(--gold)">🎯 Playoff Contenders</h4>
+        {% if champ_data|length >= 6 %}
+            {% for team in champ_data[2:6] %}
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.3rem;">
+                    <strong style="font-size:0.82rem">{{ team['Team'] }}</strong>
+                    <span style="font-family:var(--font-mono); font-size:0.78rem; color:var(--gold)">{{ team['Playoff_%']|round(1) }}%</span>
+                </div>
+            {% endfor %}
+        {% endif %}
+    </div>
+    <div class="summary-card" style="border-top:2px solid var(--danger)">
+        <h4 style="color:var(--danger)">⬇ Relegation Zone</h4>
+        {% if champ_data %}
+            {% for team in champ_data|sort(attribute='Relegation_%', reverse=True)|list %}
+                {% if team['Relegation_%'] > 5 %}
+                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.5rem;">
+                    <strong style="font-size:0.82rem">{{ team['Team'] }}</strong>
+                    <span style="font-family:var(--font-mono); font-size:0.78rem; color:var(--danger)">{{ team['Relegation_%']|round(1) }}%</span>
+                </div>
+                <div class="progress-track" style="margin-bottom:0.5rem; background:rgba(244,63,94,0.1)">
+                    <div class="progress-fill" style="width:{{ [team['Relegation_%'],100]|min }}%; background:linear-gradient(90deg,#f43f5e,#f97316)"></div>
+                </div>
+                {% endif %}
+            {% endfor %}
+        {% endif %}
+    </div>
+</div>
+
+<!-- CHART -->
+{% if charts.promo %}
+<div class="chart-card" style="margin-bottom:1.5rem">
+    <img src="/outputs/{{ charts.promo }}" alt="Championship promotion chart">
+</div>
+{% endif %}
+
+<!-- NOTE -->
+<div class="note-box">
+    <strong>Key:</strong>
+    <span class="stat-chip">AutoPromo %</span> automatic promotion probability ·
+    <span class="stat-chip">Playoff %</span> top-6 finish probability ·
+    <span class="stat-chip">Releg %</span> bottom-3 risk ·
+    Sheffield Wednesday deducted 18 pts · Leicester City deducted 6 pts
+</div>
+
+<!-- FULL TABLE -->
+<div class="panel-card table-panel">
+    <div style="padding:1.2rem 1.5rem; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:1rem;">
+        <div>
+            <div style="font-size:0.88rem; font-weight:600; color:var(--text-1)">Championship Table</div>
+            <div style="font-size:0.75rem; color:var(--text-3); font-family:var(--font-mono); margin-top:2px">Predicted final standings · all 24 clubs</div>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap; font-size:0.73rem; align-items:center;">
+            <span class="zone-badge" style="background:rgba(16,185,129,0.12);color:#34d399">Auto Promo</span>
+            <span class="zone-badge" style="background:rgba(245,158,11,0.12);color:#fbbf24">Playoff</span>
+            <span class="zone-badge rel">Relegation</span>
+        </div>
+    </div>
+    <div class="table-responsive">
+        <table class="table-custom w-100">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Club</th>
+                    <th>MP</th>
+                    <th>Pts</th>
+                    <th>GF</th>
+                    <th>GA</th>
+                    <th>GD</th>
+                    <th>PPG</th>
+                    <th>Pred Pts</th>
+                    <th style="min-width:130px">Auto Promo %</th>
+                    <th style="min-width:120px">Playoff %</th>
+                    <th style="min-width:120px">Releg %</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in champ_data %}
+                {% set r = loop.index %}
+                {% set n = champ_data|length %}
+                <tr class="{% if r <= 2 %}zone-promo{% elif r <= 6 %}zone-playoff{% elif r > n - 3 %}zone-rel{% endif %}">
+                    <td><span class="rank-num" {% if r <= 2 %}style="background:rgba(16,185,129,0.12);color:var(--success)"{% elif r > n-3 %}style="background:rgba(244,63,94,0.12);color:var(--danger)"{% endif %}>{{ r }}</span></td>
+                    <td>
+                        <div class="team-cell">
+                            <span class="team-badge">
+                                {% if row['Badge'] %}<img src="{{ row['Badge'] }}" alt="{{ row['Team'] }}">
+                                {% else %}<span style="font-size:0.9rem">🏟</span>{% endif %}
+                            </span>
+                            <div class="team-name">{{ row['Team'] }}</div>
+                        </div>
+                    </td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['MP'] }}</td>
+                    <td style="font-weight:700; font-family:var(--font-mono)">{{ row['Pts'] }}</td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['GF'] }}</td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['GA'] }}</td>
+                    <td class="mono {% if row['GD'] > 0 %}text-success{% elif row['GD'] < 0 %}text-danger{% endif %}">
+                        {% if row['GD'] > 0 %}+{% endif %}{{ row['GD'] }}
+                    </td>
+                    <td class="mono" style="color:var(--text-2)">{{ row['PPG']|round(2) }}</td>
+                    <td style="font-weight:700; color:var(--accent); font-family:var(--font-mono)">{{ row['Pred_Final_Pts'] }}</td>
+                    <td>
+                        <div class="progress-track" style="background:rgba(16,185,129,0.08)">
+                            <div class="progress-fill" style="width:{{ [row['AutoPromo_%'],100]|min }}%; background:linear-gradient(90deg,#059669,#10b981)"></div>
+                        </div>
+                        <div class="progress-label"><span></span><span>{{ row['AutoPromo_%']|round(1) }}%</span></div>
+                    </td>
+                    <td>
+                        <div class="progress-track" style="background:rgba(245,158,11,0.08)">
+                            <div class="progress-fill" style="width:{{ [row['Playoff_%'],100]|min }}%; background:linear-gradient(90deg,#b45309,#f59e0b)"></div>
+                        </div>
+                        <div class="progress-label"><span></span><span>{{ row['Playoff_%']|round(1) }}%</span></div>
+                    </td>
+                    <td>
+                        <div class="progress-track" style="background:rgba(244,63,94,0.08)">
+                            <div class="progress-fill" style="width:{{ [row['Relegation_%'],100]|min }}%; background:linear-gradient(90deg,#f43f5e,#f97316)"></div>
+                        </div>
+                        <div class="progress-label"><span></span><span>{{ row['Relegation_%']|round(1) }}%</span></div>
+                    </td>
+                    <td>
+                        {% if r <= 2 %}<span class="zone-badge" style="background:rgba(16,185,129,0.12);color:#34d399">Auto ⬆</span>
+                        {% elif r <= 6 %}<span class="zone-badge" style="background:rgba(245,158,11,0.12);color:#fbbf24">Playoff</span>
+                        {% elif r > n - 3 %}<span class="zone-badge rel">Releg ⬇</span>
+                        {% else %}<span style="color:var(--text-3); font-size:0.75rem">—</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% endblock %}
